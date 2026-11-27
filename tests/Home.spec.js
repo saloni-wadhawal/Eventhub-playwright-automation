@@ -1,62 +1,55 @@
-require('dotenv').config();
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
-test('Check Home page after login', async ({ page }) => {
-    await page.goto('https://eventhub.rahulshettyacademy.com/login');
-    await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-    await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+const email = process.env.EVENTHUB_EMAIL;
+const password = process.env.EVENTHUB_PASSWORD;
 
-    await page.waitForLoadState('networkidle');
+test('Check Home page after login', async ({ page, loginPage }) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
 
-    console.log('URL after login:', page.url());
-    console.log('Page heading:', await page.locator('h1').allTextContents());
+  await expect(page).toHaveURL('/');
 });
 
+test('Verify Browse Events navigation', async ({ page, loginPage, homePage }) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
 
-test('Verify Browse Events navigation', async ({ page }) => {
-    await page.goto('https://eventhub.rahulshettyacademy.com/login');
-    await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-    await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(homePage.browseEventsLink).toBeVisible();
+  await homePage.browseEventsLink.click();
 
-    await page.waitForURL('https://eventhub.rahulshettyacademy.com/');
-
-   const browseButton = page.getByRole('link', {name: 'Browse Events →'});
-
-    await expect(browseButton).toBeVisible();
-    await browseButton.click();
-
-    await expect(page).toHaveURL(/\/events\/?$/);
+  await expect(page).toHaveURL(/\/events\/?$/);
 });
 
+test('Verify My Bookings navigation', async ({ page, loginPage, homePage }) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
 
+  await expect(homePage.bookingsLink).toBeVisible();
+  await homePage.bookingsLink.click();
 
-test('Verify My Bookings navigation', async ({ page }) => {
-    await page.goto('https://eventhub.rahulshettyacademy.com/login');
-    await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-    await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
-
-    await page.waitForURL('https://eventhub.rahulshettyacademy.com/');
-
-    const bookingsLink = page.getByTestId('nav-bookings');
-    await expect(bookingsLink).toBeVisible();
-    await bookingsLink.click();
-    await expect(page).toHaveURL(/\/bookings\/?$/);
+  await expect(page).toHaveURL(/\/bookings\/?$/);
 });
 
+test('Verify Events navigation link', async ({ page, loginPage, homePage }) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
 
-test('Verify Events navigation link', async ({ page }) => {
-    await page.goto('https://eventhub.rahulshettyacademy.com/login');
-    await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-    await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(homePage.eventsLink).toBeVisible();
+  await homePage.eventsLink.click();
 
-    await page.waitForURL('https://eventhub.rahulshettyacademy.com/');
+  await expect(page).toHaveURL(/\/events\/?$/);
+});
 
-    const eventsLink = page.getByTestId('nav-events');
-    await expect(eventsLink).toBeVisible();
-    await eventsLink.click();
-    await expect(page).toHaveURL(/\/events\/?$/);
+test('Verify Logout functionality', async ({ page, loginPage, homePage }) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+
+  await homePage.logoutButton.click();
+
+  await expect(loginPage.heading).toBeVisible();
+  await expect(loginPage.signInButton).toBeVisible();
 });

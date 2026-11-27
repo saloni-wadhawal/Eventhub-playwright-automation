@@ -1,514 +1,288 @@
-require('dotenv').config();
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
-test('Verify Events page after login', async ({ page }) => {
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
+const email = process.env.EVENTHUB_EMAIL;
+const password = process.env.EVENTHUB_PASSWORD;
+const eventName = 'Hollywood Monsoon Night — Los Angeles';
 
-  // Verify successful login and home page redirect
-  await expect(page).toHaveURL('https://eventhub.rahulshettyacademy.com/');
+async function loginAndOpenEvents(loginPage, eventsPage, page) {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+  await eventsPage.goto();
+}
 
-  // Navigate to the Events page after login
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
+test('Verify Events page after login', async ({
+  page,
+  loginPage,
+  eventsPage,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
 
-  // Verify Events page URL
   await expect(page).toHaveURL(/\/events\/?$/);
-
-
-  await expect(page.getByText('Upcoming Events', { exact: true })).toBeVisible(); 
-  await expect(page.getByText('Dilli Diwali Mela', { exact: true })).toBeVisible({ timeout: 10000 });
-
-  // Verify page is visible
-  await expect(page.locator('body')).toBeVisible();
-
-  console.log('Page title:', await page.title());
-  console.log('Page headings:', await page.locator('h1, h2').allTextContents());
-
- 
-console.log('Main content:',
-  (await page.locator('main').innerText().catch(() => 'No main element found')).slice(0, 1500)
-);
-
-console.log('Buttons:',
-  await page.getByRole('button').allTextContents()
-);
-
-
-console.log('Category elements:',
-  await page.getByText('Concert', { exact: true }).count()
-);
-
-console.log('Concert element tag:',
-  await page.getByText('Concert', { exact: true }).first().evaluate(element => element.tagName)
-);
-
-
-const concert = page.getByText('Concert', { exact: true });
-
-console.log('Concert parent HTML:',
-  await concert.evaluate(element => element.parentElement.outerHTML)
-);
-
+  await expect(eventsPage.upcomingEventsHeading).toBeVisible();
+  await expect(eventsPage.eventTitle('Dilli Diwali Mela')).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(eventsPage.body).toBeVisible();
 });
 
+test('Verify category filter displays only Concert events', async ({
+  loginPage,
+  eventsPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
 
+  await eventsPage.categoryFilter.selectOption('Concert');
+  await expect(eventsPage.eventCards.first()).toBeVisible();
 
-
-test('Verify category filter displays only Concert events', async ({ page }) => {
-
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL('https://eventhub.rahulshettyacademy.com/',{timeout:15000});
-  await page.goto("https://eventhub.rahulshettyacademy.com/events");
-
-  const eventCards=page.getByTestId("event-card");
-  await page.locator('select').nth(0).selectOption('Concert');
-  await page.waitForTimeout(1000);
-
-  console.log('All event cards count:', await page.locator('[data-testid="event-card"]').count());
-  console.log('Event card text:', await page.locator('[data-testid="event-card"]').allTextContents());
-
-  await expect(eventCards.first()).toBeVisible();
-
-  const cardCount = await eventCards.count();
-
-  for(let i=0;i<cardCount;i++){
-    await expect(eventCards.nth(i)).toContainText('Concert');
+  const cardCount = await eventsPage.eventCards.count();
+  for (let index = 0; index < cardCount; index += 1) {
+    await expect(eventsPage.eventCards.nth(index)).toContainText('Concert');
   }
-
 });
 
-test('Verify city filter displays matching events',async({page})=>{
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto("https://eventhub.rahulshettyacademy.com/events");
+test('Verify city filter displays matching events', async ({
+  loginPage,
+  eventsPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
 
-  const cityDropDown=page.locator('select').nth(1);
-  const eventCards=page.getByTestId('event-card');
-
-  await cityDropDown.selectOption("Hyderabad");
-
-  await expect(page.getByText('World Tech Summit', { exact: true })).toBeVisible({ timeout: 10000 });
-
-  console.log('Event cards:',await page.getByTestId('event-card').allTextContents());
-  console.log('Selected City:', await cityDropDown.inputValue());
-  console.log('Event Card Count:',await eventCards.count());
-  
-
-  await expect(eventCards.first()).toBeVisible();
-
+  await eventsPage.cityFilter.selectOption('Hyderabad');
+  await expect(eventsPage.eventTitle('World Tech Summit')).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(eventsPage.eventCards.first()).toBeVisible();
 });
 
+test('Verify Search By Events & Menu', async ({
+  loginPage,
+  eventsPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
 
-
-test('Verify Search By Events & Menu',async({page})=>{
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto("https://eventhub.rahulshettyacademy.com/events");
   await expect(page).toHaveURL(/\/events/);
-  await page.locator('input[placeholder*="Search events"]').fill('Hollywood Monsoon Night');
-  await expect(page.getByText('Hollywood Monsoon Night — Los Angeles', { exact: true })).toBeVisible();
-  
-  await expect(
-  page.getByText('Dilli Diwali Mela', { exact: true })
-).toHaveCount(0);
+  await eventsPage.searchInput.fill('Hollywood Monsoon Night');
+  await expect(eventsPage.eventTitle(eventName)).toBeVisible();
+  await expect(eventsPage.eventTitle('Dilli Diwali Mela')).toHaveCount(0);
 });
 
+test('Verify Clear Filters functionality', async ({
+  loginPage,
+  eventsPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
 
-test('Verify Clear Filters functionality', async ({ page }) => {
-  // Reuse your existing login steps here
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
+  await eventsPage.categoryFilter.selectOption('Concert');
+  await eventsPage.clearFiltersButton.click();
 
-  await page.locator('select').nth(0).selectOption('Concert');
-
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-
-  await expect(page.locator('select').nth(0)).toHaveValue('');
-  await expect(page.locator('select').nth(1)).toHaveValue('');
+  await expect(eventsPage.categoryFilter).toHaveValue('');
+  await expect(eventsPage.cityFilter).toHaveValue('');
 });
 
+test('Verify Book Now navigation', async ({
+  loginPage,
+  eventsPage,
+  bookingPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
+  await eventsPage.bookEvent(eventName);
 
-test('Verify Book Now navigation', async ({ page }) => {
+  await expect(bookingPage.eventHeading(eventName)).toBeVisible();
+  await expect(bookingPage.confirmBookingButton).toBeVisible();
+});
 
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
+test('Verify ticket quantity and total price update', async ({
+  loginPage,
+  eventsPage,
+  bookingPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
+  await eventsPage.bookEvent(eventName);
 
-  // Click the Book Now button for this event
-  const eventCard = page.getByTestId('event-card')
-  .filter({ hasText: 'Hollywood Monsoon Night — Los Angeles' });
+  const initialQuantity = Number(await bookingPage.ticketCount.textContent());
+  const initialTotal = Number(
+    (await bookingPage.totalPrice.textContent()).replace(/[$,]/g, ''),
+  );
 
-await eventCard.getByTestId('book-now-btn').click();
-  // Verify the booking page
+  await bookingPage.increaseTicketButton.click();
+
+  await expect(bookingPage.ticketCount).toHaveText(String(initialQuantity + 1));
+  await expect(bookingPage.totalPrice).toHaveText(
+    '$' + (initialTotal + initialTotal / initialQuantity).toLocaleString('en-US'),
+  );
+});
+
+test('Verify booking form required field validation', async ({
+  loginPage,
+  eventsPage,
+  bookingPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
+  await eventsPage.bookEvent(eventName);
+
+  await bookingPage.confirmBookingButton.click();
+
   await expect(
-  page.getByRole('heading', {
-    name: 'Hollywood Monsoon Night — Los Angeles',
-    exact: true
-  })
-).toBeVisible();
-
+    bookingPage.validationMessage('Name must be at least 2 chars'),
+  ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Confirm Booking' })
+    bookingPage.validationMessage('Enter a valid email'),
+  ).toBeVisible();
+  await expect(
+    bookingPage.validationMessage('Enter a valid 10-digit phone'),
   ).toBeVisible();
 });
 
+test('Verify successful event booking', async ({
+  loginPage,
+  eventsPage,
+  bookingPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
+  await eventsPage.bookEvent(eventName);
 
-
-
-test('Verify ticket quantity and total price update', async ({ page }) => {
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
-
-  const eventCard = page.getByTestId('event-card')
-    .filter({ hasText: 'Hollywood Monsoon Night — Los Angeles' });
-
-  await eventCard.getByTestId('book-now-btn').click();
-
-  
-  // Read the current ticket quantity
-  const ticketCount = page.locator('#ticket-count');
-  const initialQuantity = Number(await ticketCount.textContent());
-
-  // Read the current total price
-  const totalPrice = page.getByText(/^\$[\d,]+$/).last();
-  const initialTotal = Number(
-    (await totalPrice.textContent()).replace(/[$,]/g, '')
+  await bookingPage.fillCustomerDetails(
+    'Saloni Test',
+    'saloni.test@example.com',
+    '9876543210',
   );
+  await bookingPage.confirmBookingButton.click();
 
-  // Click the + button
-  await page.getByRole('button', { name: '+' }).click();
-
-  // Verify quantity increases by one
-  await expect(ticketCount).toHaveText(String(initialQuantity + 1));
-
-  // Verify total increases by one ticket's price
-  await expect(totalPrice).toHaveText(
-    '$' + (initialTotal + initialTotal / initialQuantity).toLocaleString('en-US')
-  );
-
+  await expect(bookingPage.confirmationHeading).toBeVisible();
+  await expect(bookingPage.reservationMessage).toBeVisible();
+  await expect(bookingPage.viewBookingsLink).toBeVisible();
+  await expect(bookingPage.browseEventsLink).toBeVisible();
 });
 
+test('Verify booking appears in My Bookings', async ({
+  loginPage,
+  bookingsPage,
+  page,
+}) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+  await bookingsPage.goto();
 
-
-test('Verify booking form required field validation', async ({ page }) => {
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
-
-  const eventCard = page.getByTestId('event-card').filter({ hasText: 'Hollywood Monsoon Night — Los Angeles' });
-
-  await eventCard.getByTestId('book-now-btn').click();
-
-  // Click Confirm Booking without entering any details
-  await page.getByRole('button', { name: 'Confirm Booking' }).click();
-
-  // Verify validation messages
-  await expect(page.getByText('Name must be at least 2 chars')).toBeVisible();
-  await expect(page.getByText('Enter a valid email')).toBeVisible();
-  await expect(page.getByText('Enter a valid 10-digit phone')).toBeVisible();
-});
-
-
-
-
-test('Verify successful event booking', async ({ page }) => {
-  // Reuse your existing login steps here
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  await page.goto('https://eventhub.rahulshettyacademy.com/events');
-
-  const eventCard = page.getByTestId('event-card').filter({ hasText: 'Hollywood Monsoon Night — Los Angeles' });
-  await eventCard.getByTestId('book-now-btn').click();
-
-  // Fill in the booking form
-  await page.locator('#customerName').fill('Saloni Test');
-  await page.getByTestId('customer-email').fill('saloni.test@example.com');
-  await page.locator('#phone').fill('9876543210');
-
-  // Submit the booking
-  await page.getByRole('button', { name: 'Confirm Booking' }).click();
-
-  // Verify booking confirmation
-  await expect(page.getByText('Booking Confirmed!')).toBeVisible();
-
-  await expect(page.getByText('Your tickets are reserved.')).toBeVisible();
-
-  await expect(page.getByRole('link', { name: 'View My Bookings' })).toBeVisible();
-
-  await expect(page.getByRole('link', { name: 'Browse More Events' })).toBeVisible();
-});
-
-
-test('Verify booking appears in My Bookings', async ({ page }) => {
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL('https://eventhub.rahulshettyacademy.com/',
-    { timeout: 15000 }
-  );
-
-  await page.goto('https://eventhub.rahulshettyacademy.com/bookings');
-  await expect(page.locator('h1')).toHaveText('My Bookings');
-
-  const bookingCard = page
-    .getByTestId('booking-card')
-    .filter({ hasText: '#39696' });
-
-  await expect(bookingCard).toHaveCount(1);
+  await expect(bookingsPage.heading).toHaveText('My Bookings');
+  const bookingCard = bookingsPage.firstBookingCard(eventName);
+  await expect(bookingCard).toBeVisible();
   await expect(bookingCard).toContainText('Hollywood Monsoon Night');
   await expect(bookingCard).toContainText('confirmed');
   await expect(bookingCard).toContainText('$2,500');
   await expect(
-    bookingCard.getByRole('link', { name: 'View Details' })
+    bookingCard.getByRole('link', { name: 'View Details' }),
   ).toBeVisible();
 });
 
+test('Verify booking details page', async ({
+  loginPage,
+  bookingsPage,
+  page,
+}) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+  await bookingsPage.goto();
 
-
-test('Verify booking details page', async ({ page }) => {
-  // Step 1: Login
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page).toHaveURL("https://eventhub.rahulshettyacademy.com/",{timeout:15000});
-  // Step 2: Open My Bookings
-  await page.goto('https://eventhub.rahulshettyacademy.com/bookings');
-
-  // Step 3: Find the required booking
-  const bookingCard = page.getByTestId('booking-card')
-  .filter({ hasText: '#39696' });
-
-await expect(bookingCard).toHaveCount(1);
-
+  const bookingCard = bookingsPage.firstBookingCard(eventName);
   await expect(bookingCard).toBeVisible();
+  const bookingReference = (await bookingsPage.bookingReference(bookingCard).textContent()).trim();
+  await bookingsPage.openDetails(bookingReference);
 
-  // Step 4: Open booking details
-  await bookingCard.getByRole('link', { name: 'View Details' }).click();
-
-  // Step 5: Verify booking details page
-  await expect(
-    page.getByText('Hollywood Monsoon Night — Los Angeles', { exact: true }).first()
-  ).toBeVisible();
-
-  await expect(page.getByText('confirmed', { exact: true }).first()).toBeVisible();
-
-  // Step 6: Verify event information
-  await expect(page.getByText('Concert', { exact: true })).toBeVisible();
-  await expect(page.getByText('Los Angeles', { exact: true })).toBeVisible();
-
-  
-  // Step 7: Verify customer and payment information
-  await expect(
-    page.getByText('$2,500', { exact: true }).first()
-  ).toBeVisible();
-
-  // Verify that customer information is displayed
-  // without assuming a specific customer name
-  await expect(
-    page.getByText('Customer', { exact: false }).first()
-  ).toBeVisible();
-
-  // Step 8: Verify booking ID and navigation
-  // The booking ID should be displayed, but its value can change
-  await expect(
-    page.getByText(/#\d+/).first()
-  ).toBeVisible();
-
-  await expect(
-    page.getByRole('link', { name: /Back to My Bookings/ })
-  ).toBeVisible();
-
+  await expect(bookingsPage.detailEventTitle).toBeVisible();
+  await expect(bookingsPage.detailConfirmedStatus).toBeVisible();
+  await expect(bookingsPage.detailCategory).toBeVisible();
+  await expect(bookingsPage.detailCity).toBeVisible();
+  await expect(bookingsPage.detailPrice).toBeVisible();
+  await expect(bookingsPage.detailCustomerLabel).toBeVisible();
+  await expect(bookingsPage.detailBookingId).toBeVisible();
+  await expect(bookingsPage.backToBookingsLink).toBeVisible();
 });
 
+test('Verify booking cancellation confirmation dialog', async ({
+  loginPage,
+  bookingsPage,
+  page,
+}) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+  await bookingsPage.goto();
 
-
-test('Verify booking cancellation confirmation dialog', async ({ page }) => {
-  // Step 1: Login
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL(
-    'https://eventhub.rahulshettyacademy.com/',
-    { timeout: 15000 }
-  );
-
-  // Step 2: Open My Bookings
-  await page.goto('https://eventhub.rahulshettyacademy.com/bookings');
-
-  // Step 3: Find the Hollywood booking
-const bookingCard = page.getByTestId('booking-card')
-  .filter({ hasText: '#39696' });
-
-await expect(bookingCard).toHaveCount(1);
-
+  const bookingCard = bookingsPage.firstBookingCard(eventName);
   await expect(bookingCard).toBeVisible();
+  const bookingReference = (await bookingsPage.bookingReference(bookingCard).textContent()).trim();
+  await bookingsPage.openCancellationDialog(bookingReference);
 
-  // Step 4: Open the cancellation dialog
-  await bookingCard.getByRole('button', { name: 'Cancel Booking' }).click();
+  await expect(bookingsPage.dialog).toBeVisible();
+  await expect(bookingsPage.dialog).toContainText('Cancel this booking?');
+  await expect(bookingsPage.dialog).toContainText('This action cannot be undone.');
+  await bookingsPage.dialog.getByRole('button', {
+    name: 'Cancel',
+    exact: true,
+  }).click();
 
-  // Step 5: Verify the dialog and its warning
-  const dialog = page.getByRole('dialog');
-
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Cancel this booking?');
-  await expect(dialog).toContainText('This action cannot be undone.');
-
-  // Step 6: Choose Cancel, not Yes, cancel it
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-
-  // Step 7: Verify the dialog closes and booking remains
-  await expect(dialog).not.toBeVisible();
+  await expect(bookingsPage.dialog).not.toBeVisible();
   await expect(bookingCard).toBeVisible();
   await expect(bookingCard).toContainText('confirmed');
 });
 
+test('Verify successful booking cancellation', async ({
+  loginPage,
+  bookingsPage,
+  page,
+}) => {
+  await loginPage.goto();
+  await loginPage.login(email, password);
+  await expect(page).toHaveURL('/');
+  await bookingsPage.goto();
 
-
-test('Verify successful booking cancellation', async ({ page }) => {
-  // Step 1: Login
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL(
-    'https://eventhub.rahulshettyacademy.com/',
-    { timeout: 15000 }
-  );
-
-  // Step 2: Open My Bookings
-  await page.goto('https://eventhub.rahulshettyacademy.com/bookings');
-
-  // Step 3: Locate only the Hollywood booking
-  
-   const bookingCard = page.getByTestId('booking-card')
-  .filter({ hasText: '#39696' });
-
-await expect(bookingCard).toHaveCount(1);
-
+  const bookingCard = bookingsPage.firstBookingCard(eventName);
   await expect(bookingCard).toBeVisible();
+  const bookingReference = (await bookingsPage.bookingReference(bookingCard).textContent()).trim();
+  await bookingsPage.openCancellationDialog(bookingReference);
+  await bookingsPage.dialog.getByTestId('confirm-dialog-yes').click();
 
-  // Step 4: Open the cancellation dialog
-  await bookingCard.getByRole('button', { name: 'Cancel Booking' }).click();
-
-  const dialog = page.getByRole('dialog');
-
-  await expect(dialog).toBeVisible();
-
-  // Step 5: Confirm cancellation
-  await dialog.getByTestId('confirm-dialog-yes').click();
-
-  // Step 6: Verify Hollywood booking is no longer listed
-  await expect(bookingCard).toHaveCount(0);
-
-  // Step 7: Verify the Diwali booking remains
-  await expect(
-    page.getByTestId('booking-card').filter({ hasText: 'Dilli Diwali Mela' })
-  ).toBeVisible();
+  await expect(bookingsPage.bookingCard(bookingReference)).toHaveCount(0);
+  await expect(bookingsPage.firstBookingCard('Dilli Diwali Mela')).toBeVisible();
 });
 
-
-test('Verify Clear All Bookings confirmation can be cancelled', async ({ page }) => {
-  // Step 1: Login
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL(
-    'https://eventhub.rahulshettyacademy.com/',
-    { timeout: 15000 }
+test('Verify Clear All Bookings confirmation can be cancelled', async ({
+  loginPage,
+  eventsPage,
+  bookingPage,
+  bookingsPage,
+  page,
+}) => {
+  await loginAndOpenEvents(loginPage, eventsPage, page);
+  await eventsPage.bookEvent(eventName);
+  await bookingPage.fillCustomerDetails(
+    `Clear Test ${Date.now()}`,
+    'saloni.test@example.com',
+    '9876543210',
   );
-// Step 2: Open My Bookings
-  await page.goto('https://eventhub.rahulshettyacademy.com/bookings');
+  await bookingPage.confirmBookingButton.click();
+  await expect(bookingPage.confirmationHeading).toBeVisible();
 
-  const bookingCards = page.getByTestId('booking-card');
+  await bookingsPage.goto();
 
-  // Step 3: Verify the existing booking is visible
-  await expect(
-    bookingCards.filter({ hasText: 'Dilli Diwali Mela' })
-  ).toBeVisible();
+  const testBooking = bookingsPage.firstBookingCard(eventName);
+  await expect(testBooking).toBeVisible();
+  const bookingReference = (await bookingsPage.bookingReference(testBooking).textContent()).trim();
 
-  // Step 4: Cancel the native browser confirmation
-  page.once('dialog', async dialog => {
-    console.log('Confirmation:', dialog.message());
+  page.once('dialog', async (dialog) => {
     await dialog.dismiss();
   });
+  await bookingsPage.clearAllBookingsButton.click();
 
-  await page.getByRole('button', {
-    name: 'Clear all bookings'
-  }).click();
-
-  // Step 5: Verify the booking still exists
-  await expect(
-    bookingCards.filter({ hasText: 'Dilli Diwali Mela' })
-  ).toBeVisible();
-});
-
-
-
-test('Verify Logout functionality', async ({ page }) => {
-  // Step 1: Login
-  await page.goto('https://eventhub.rahulshettyacademy.com/login');
-
-  await page.getByPlaceholder('you@email.com').fill(process.env.EVENTHUB_EMAIL);
-  await page.locator('#password').fill(process.env.EVENTHUB_PASSWORD);
-
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  // Step 2: Verify successful login
-  await expect(page).toHaveURL(
-    'https://eventhub.rahulshettyacademy.com/',
-    { timeout: 15000 }
-  );
-
-  // Step 3: Click Logout
-  await page.getByRole('button', { name: 'Logout' }).click();
-
-  // Step 4: Verify login page appears again
-  await expect(page.getByRole('heading', {
-    name: 'Sign in to EventHub'
-  })).toBeVisible();
-
-  await expect(
-    page.getByRole('button', { name: 'Sign In' })
-  ).toBeVisible();
+  await expect(bookingsPage.bookingCard(bookingReference)).toHaveCount(1);
 });
